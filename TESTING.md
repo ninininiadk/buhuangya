@@ -115,7 +115,16 @@ python3 tests/e2e.py                      # 功能測試（依 10.1 驗收條件
 | App Check | Fraud Defense 網站金鑰，註冊網頁應用程式 | 已設定 |
 | 真實模式程式載入 | 以本機 Firebase SDK 模擬 CDN：首頁顯示、模組載入、未登入呼叫 AI 回 `unauthenticated` | 通過 |
 
-上線後實測項目（在 GitHub Pages 網址操作）：Google 登入 → 初次設定寫入 Firestore → 建立計畫（AI 排程）→ 勾選完成 → 重新整理資料仍在 → 登出。
+上線實測（2026-12-11，https://ninininiadk.github.io/buhuangya/）：
+
+| 項目 | 結果 |
+|---|---|
+| 真正的 Google 登入（彈出視窗） | 通過 |
+| App Check 權杖（Fraud Defense）隨登入請求送出 | 通過 |
+| 初次設定寫入 Firestore `users/{uid}`（每週時數、模式） | 通過 |
+| 建立計畫：真實 Gemini（gemini-3.6-flash）排程，通過 5 條規則檢查 | 通過 |
+| 採用計畫：寫入 `users/{uid}/plans`，回到首頁顯示倒數與進度 | 通過 |
+| 重新載入網站後計畫與 4 項任務仍在 | 通過 |
 
 ## 五、仍需實機進行
 

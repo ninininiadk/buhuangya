@@ -458,7 +458,7 @@ export function paceLevel(ratio) {
   if (ratio <= 1.0) return 'tight';
   return 'late';
 }
-export const PACE_LABEL = { ok: '來得及', tight: '有點趕', late: '來不及' };
+export const PACE_LABEL = { ok: '來得及', tight: '有點趕', late: '來不及', none: '尚未排程' };
 
 /**
  * 每科的來得及判斷：
@@ -474,7 +474,8 @@ export function paceBySubject({ subjects, tasks, today, settings, exceptions = {
     const remaining = sum(tasks.filter((t) => !t.done && !t.optional && ids.has(t.subjectKey || t.subjectId)), (t) => t.minutes);
     const capacity = sum(dateRange(today, addDays(s.examDate, -1)), (d) => capOn(d, ctx));
     const ratio = remaining === 0 ? 0 : capacity === 0 ? Infinity : remaining / capacity;
-    result[s.key || s.id] = { ratio, level: paceLevel(ratio), remaining, capacity, daysLeft: diffDays(s.examDate, today) };
+    const own = tasks.filter((t) => (t.subjectKey || t.subjectId) === (s.key || s.id));
+    result[s.key || s.id] = { ratio, level: own.length ? paceLevel(ratio) : 'none', remaining, capacity, daysLeft: diffDays(s.examDate, today) };
   }
   return result;
 }

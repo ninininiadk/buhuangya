@@ -130,6 +130,7 @@ a { color: var(--navy); }
 .pace { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pace-ok { color: var(--ok); background: #fff; box-shadow: inset 0 0 0 1.5px var(--ok-bg); }
 .pace-tight { color: var(--tight); background: #fff; box-shadow: inset 0 0 0 1.5px var(--tight-bg); }
+.pace-none { color: var(--muted); background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
 .pace-late { color: var(--late); background: #fff; box-shadow: inset 0 0 0 1.5px var(--late-bg); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
 

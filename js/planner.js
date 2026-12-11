@@ -142,6 +142,10 @@ export async function proposeReplan(kind, { planIds = null, onStatus } = {}) {
       return x ? { ...c, to: x.newDate, reason: x.reason || c.reason } : c;
     }).filter((c) => c.to !== c.from);
   }
+  // 說明文字要和實際變動一致：新增／移除的任務由程式補充說明，不依賴 AI
+  const extra = [all.adds.length ? `加入 ${all.adds.length} 項新任務（新的科目、章節或總複習）` : '', all.deletes.length ? `移除 ${all.deletes.length} 項任務` : ''].filter(Boolean).join('、');
+  if (!all.changes.length) res.note = extra ? `已${extra}；其他任務不用移動。` : '目前不需要調整。';
+  else if (extra) res.note = `已${extra}。${res.note}`;
   const allTasks = allNow;
   proposal = {
     kind, ...all, note: res.note, model: res.model,

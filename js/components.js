@@ -115,7 +115,7 @@ export function taskRow(t, s, { onToggle, onEdit, readOnly, sub } = {}) {
       h('span', { class: 'box', 'aria-hidden': 'true' })) : null,
     h('span', { class: 'bar', style: { background: s?.color || '#999' } }),
     h('div', { class: 'info' },
-      h('b', null, `${s?.name || '（已刪除科目）'}・${t.title}`, t.type === 'review' ? h('span', { class: 'badge-review' }, '總複習') : null, t.optional ? h('span', { class: 'badge-opt' }, '選讀') : null),
+      h('b', null, `${s?.name || '（已刪除科目）'}・${t.title}`, t.type === 'review' ? h('span', { class: 'badge-review', 'aria-hidden': t.title.includes(REVIEW_TITLE) ? 'true' : null }, '總複習') : null, t.optional ? h('span', { class: 'badge-opt' }, '選讀') : null),
       h('span', { class: 'sub' }, sub ?? (t.source === 'manual' ? '手動新增' : ''))),
     h('span', { class: 'mins' }, `${t.minutes} 分鐘`),
     onEdit && !readOnly ? h('button', { class: 'btn btn-icon', 'aria-label': `編輯「${t.title}」`, onClick: () => onEdit(t) }, icon('edit', 18)) : null);
@@ -225,10 +225,21 @@ export function runWithWaiting(title, fn) {
         clearInterval(timer); overlay.remove(); resolve(r);
       } catch (e) {
         clearInterval(timer);
+        if (e.code === 'empty') {
+          // 沒有資料不是錯誤：不顯示錯誤樣式與「再試一次」
+          content.replaceChildren(
+            duck('normal', 96),
+            h('h2', { id: 'wait-title' }, '沒有資料'),
+            h('p', null, e.message || '目前沒有可以分析的資料。'),
+            h('div', { class: 'actions row', style: { justifyContent: 'center' } },
+              h('button', { class: 'btn btn-primary', onClick: () => { overlay.remove(); resolve(null); } }, '知道了')));
+          content.querySelector('.btn-primary')?.focus();
+          return;
+        }
         const detail = errorDetail(e);
         content.replaceChildren(
           duck('behind', 96),
-          h('h2', { id: 'wait-title' }, e.code === 'empty' ? '沒有資料' : '這次沒有成功'),
+          h('h2', { id: 'wait-title' }, '這次沒有成功'),
           h('p', null, e.message || '發生未知錯誤'),
           detail ? h('div', { class: 'err-box' }, h('b', null, '技術細節'), h('pre', null, detail)) : null,
           h('p', { class: 'hint' }, '你填的資料都還在；也可以先關掉，到計畫頁手動新增任務。'),

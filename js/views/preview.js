@@ -84,6 +84,9 @@ function content(draft, ctx, draw) {
     if (sg.type === 'optional') return regenerate({ optionalMap: sg.optionalMap, fromSuggestion: true });
     if (sg.type === 'lowerWeight') {
       const form = { ...draft.form, subjects: draft.form.subjects.map((s) => (s.id === sg.subjectId ? { ...s, feel: sg.feel } : s)) };
+      // 同步寫回新增計畫表單，按「回去修改」時看到的是調整後的評估
+      const cf = cache.get('createForm');
+      if (cf?.subjects) cache.set('createForm', { ...cf, subjects: cf.subjects.map((s) => (s.id === sg.subjectId ? { ...s, feel: sg.feel } : s)) });
       return regenerate({ form, fromSuggestion: true });
     }
     return null;
