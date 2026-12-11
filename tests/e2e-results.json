@@ -63,7 +63,7 @@
   "fr": "FR-09",
   "name": "顯示調整前／調整後對照與受影響日子",
   "ok": true,
-  "note": "1 列，2.1s"
+  "note": "1 列，2.2s"
  },
  {
   "fr": "FR-09",
@@ -93,7 +93,7 @@
   "fr": "FR-07",
   "name": "另一個分頁 5 秒內同步（NFR-06）",
   "ok": true,
-  "note": "0.14s"
+  "note": "0.12s"
  },
  {
   "fr": "FR-10",
@@ -279,7 +279,7 @@
   "fr": "FR-04",
   "name": "3 科計畫按「幫我排計畫」→ 30 秒內出現預覽",
   "ok": true,
-  "note": "1.7s"
+  "note": "1.6s"
  },
  {
   "fr": "FR-04",
@@ -321,7 +321,7 @@
   "fr": "FR-05",
   "name": "未採用離開頁面時提醒",
   "ok": true,
-  "note": "modal=1 url=http://localhost:8765/?today=2026-12-04#/home"
+  "note": "modal=1 url=http://localhost:8765/?mock=1&today=2026-12-04#/home"
  },
  {
   "fr": "NFR-05",
@@ -345,7 +345,7 @@
   "fr": "AI",
   "name": "第一個模型 503 → 自動改用下一個模型",
   "ok": true,
-  "note": "model=gemini-3.5-flash-lite feasible=True url=http://localhost:8765/?today=2026-12-04&ai=503#/preview"
+  "note": "model=gemini-3.5-flash-lite feasible=True url=http://localhost:8765/?mock=1&today=2026-12-04&ai=503#/preview"
  },
  {
   "fr": "FR-02",

@@ -4,7 +4,10 @@
 
 用 AI 把考試範圍拆成每天讀得完的任務，落後時一鍵重排。電腦版為主、手機版為輔的 Web App。
 
-**目前進度：前端開發完成（模擬資料與模擬服務），尚未串接 Firebase 與外部 AI。**
+**目前進度：前端完成；後端串接 Firebase（Google 登入、Cloud Firestore、Firebase AI Logic）。**
+
+- `js/config.js` 的 `FIREBASE_CONFIG` 有填 → 使用真正的 Firebase。
+- 沒填，或網址加 `?mock=1` → 使用模擬服務（離線展示、自動化測試用）。
 
 ## 本機執行
 
@@ -83,22 +86,40 @@ buhuangya/
 └─ TESTING.md            測試紀錄
 ```
 
-## 分層設計（方便串接 Firebase）
+## 前後端分工
 
-畫面（views）→ 狀態與動作（store / planner）→ 服務（firebase.js / data.js / ai.js）
+| 圖上的位置 | 本系統 | 檔案 |
+| --- | --- | --- |
+| 前端：瀏覽器 | HTML／CSS／JavaScript（ES Modules，無框架） | `index.html`、`css/`、`js/views/` |
+| 部署 | GitHub Pages | `https://ninininiadk.github.io/buhuangya/` |
+| 後端：Google 登入 | Firebase Authentication（彈出視窗，被阻擋時改用重新導向） | `js/services/auth.firebase.js` |
+| 後端：資料庫 | Cloud Firestore（onSnapshot 即時同步、writeBatch 一次寫入）＋安全規則 | `js/services/data.firebase.js`、`firestore.rules` |
+| 後端：AI 與權限驗證 | Firebase AI Logic（Gemini）＋ App Check；權限由 Firestore 安全規則把關 | `js/services/ai.firebase.js`、`js/ai.js` |
 
-畫面程式不會直接碰資料庫或 AI。串接時只需要：
+不使用 Cloud Functions：Cloud Functions 需要付費的 Blaze 方案；本系統用 Firebase AI Logic 從前端安全呼叫 Gemini（API 金鑰不放在程式裡，由 Firebase 代管，可加 App Check 防濫用），資料權限由安全規則驗證，在免費的 Spark 方案就能完成。
 
-1. `config.js`：`USE_MOCK = false`，填入 `FIREBASE_CONFIG`、`APP_CHECK_SITE_KEY`。
-2. `firebase.js`：`signInWithGoogle` 改用 `signInWithPopup`（被阻擋時 `signInWithRedirect`），`onChange` 改用 `onAuthStateChanged`。
-3. `data.js`：同名函式改寫為 Firestore（`watchX` → `onSnapshot`、`commitBatch`／`createPlan` → `writeBatch`、時間 → `serverTimestamp()`）。路徑與欄位已依第 6 章。
-4. `ai.js`：`invokeModel()` 改呼叫 Firebase AI Logic，其餘流程（逐一換模型、30 秒逾時、JSON 檢查、錯誤細節）已寫好。
+## 分層設計
+
+畫面（views）→ 狀態與動作（store / planner）→ 服務入口（firebase.js / data.js / ai.js）→ 實作（`js/services/*.firebase.js` 或 `*.mock.js`）
+
+畫面程式不會直接碰資料庫或 AI；真實與模擬兩套實作的函式名稱與參數完全相同。
+
+## Firebase 專案設定
+
+1. Firebase 主控台新增專案 `buhuangya`（Spark 免費方案）。
+2. 新增網頁應用程式，把 `firebaseConfig` 整段貼到 `js/config.js` 的 `FIREBASE_CONFIG`。
+3. Authentication → 啟用 Google；設定 → 授權網域加入 `ninininiadk.github.io`。
+4. Firestore Database → 建立資料庫（asia-east1、正式版模式）→ 規則貼上 `firestore.rules` → 發布。
+5. AI Logic → 開始使用 → Gemini Developer API。
+6. App Check：Google Cloud「Fraud Defense」建立網站金鑰（網域 `ninininiadk.github.io`、`localhost`）→ Firebase App Check 註冊網頁應用程式（Fraud Defense 供應商）→ 金鑰填入 `APP_CHECK_SITE_KEY`。
+
+本專案以上 6 步皆已設定完成（專案 ID：`buhuangya`，Firestore 位置 asia-east1）。
 
 ## 測試
 
 ```bash
 node --test tests/scheduler.test.mjs   # 規則測試
-python3 tests/e2e.py                   # 功能測試（需先啟動伺服器，並安裝 playwright）
+python3 tests/e2e.py                   # 功能測試（需先啟動伺服器，並安裝 playwright；測試會自動加 ?mock=1 使用模擬服務）
 ```
 
 結果見 `TESTING.md`。

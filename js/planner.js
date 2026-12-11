@@ -1,7 +1,7 @@
 // 規劃流程：建立計畫草稿（FR-04/05）、落後重排與重排剩餘任務（FR-09/06）
 // 數字計算與檢查都在 scheduler.js；這裡負責把狀態、程式計算與 AI 串起來
-import { todayStr } from './clock.js';
-import { draftPlan, suggestFixes, summarize, checkSchedule, replanPlan, affectedDays, overdueTasks, capOn, CAP_RATIO } from './scheduler.js';
+import { todayStr, isDateStr, addDays } from './clock.js';
+import { draftPlan, suggestFixes, summarize, checkSchedule, replanPlan, affectedDays, overdueTasks, capOn, hoursOn, minutesByDate, schedule, CAP_RATIO } from './scheduler.js';
 import * as ai from './ai.js';
 import { state, settings, otherMinutes, activePlans, tasksOf, cache } from './store.js';
 
@@ -32,19 +32,30 @@ export async function generateDraft(form, opts = {}) {
   }
   const caps = {};
   for (let day = d.startDate; day < d.lastExam; day = nextDay(day)) caps[day] = capOn(day, d.ctx);
+  // 送給 AI 的只有科目名稱、考試日、任務標題與分鐘數（不含姓名、Email）
+  const base4ai = d.tasks.map((t, i) => ({ i, subjectId: t.subjectId, title: t.title, minutes: t.minutes, type: t.type, optional: !!t.optional }));
   const payload = {
-    today: input.today, mode: s.mode,
-    subjects: form.subjects.map((x) => ({ id: x.id, name: x.name, examDate: x.examDate, chapters: x.chapters, demandMinutes: d.demand[x.id] })),
-    tasks: d.tasks.map((t) => ({ subjectId: t.subjectId, title: t.title, minutes: t.minutes, type: t.type })),
+    today: input.today, startDate: d.startDate, mode: s.mode,
+    subjects: form.subjects.map((x) => ({ id: x.id, name: x.name, examDate: x.examDate })),
+    tasks: base4ai.map(({ optional, ...t }) => t),
     dailyCapMinutes: caps,
   };
+  const check = (tasks) => checkSchedule({ tasks, subjects: form.subjects, startDate: d.startDate, ctx: { caps }, mode: s.mode, demand: d.demand });
+  // 程式檢查：通過就採用；不通過先自動修正（違規的任務由程式重新安排），仍不行就請 AI 重做
   const validate = (json) => {
-    if (!Array.isArray(json.tasks)) return ['缺少 tasks'];
-    return checkSchedule({ tasks: json.tasks, subjects: form.subjects, startDate: d.startDate, ctx: { caps }, mode: s.mode, demand: d.demand }).map((e) => e.msg);
+    if (!Array.isArray(json.assignments)) return { errors: ['缺少 assignments'] };
+    const dateOf = new Map(json.assignments.filter((a) => a && Number.isInteger(Number(a.i)) && isDateStr(a.date)).map((a) => [Number(a.i), a.date]));
+    const tasks = base4ai.map(({ i, ...t }) => ({ ...t, date: dateOf.get(i) || null }));
+    const note = String(json.note || '').slice(0, 200);
+    if (tasks.every((t) => t.date) && !check(tasks).length) return { errors: [], value: { tasks, note } };
+    const fixed = schedule({ subjects: form.subjects, keep: tasks.filter((t) => t.date), queue: tasks.filter((t) => !t.date), startDate: d.startDate, ctx: { caps }, mode: s.mode });
+    const errs = fixed.unplaced.length ? ['有任務排不進去'] : check(fixed.placed).map((e) => e.msg);
+    if (errs.length) return { errors: errs };
+    const moved = fixed.placed.filter((t) => t.date !== tasks.find((x) => x.title === t.title && x.subjectId === t.subjectId)?.date).length;
+    return { errors: [], value: { tasks: fixed.placed, note: `${note}${moved ? `（有 ${moved} 項日期不符合規則，已由程式自動修正）` : ''}` } };
   };
   const res = await ai.generatePlan(payload, d.tasks, { onStatus: opts.onStatus, validate });
-  const optFlag = new Map(d.tasks.map((t) => [`${t.subjectId}|${t.title}`, !!t.optional]));
-  draft.tasks = res.tasks.map((t) => withTempId({ ...t, optional: optFlag.get(`${t.subjectId}|${t.title}`) || false, source: 'ai' }));
+  draft.tasks = res.tasks.map((t) => withTempId({ ...t, source: 'ai' })).sort((a, b) => a.date.localeCompare(b.date));
   draft.summary = summarize({ ...d, tasks: draft.tasks }, form.subjects);
   draft.note = res.note;
   draft.model = res.model;
@@ -92,13 +103,46 @@ export async function proposeReplan(kind, { planIds = null, onStatus } = {}) {
     all.deletes.push(...r.deletes.map(tag));
     all.unplaced.push(...r.unplaced.map((u) => ({ ...tag(u), subject: plan.subjects.find((x) => x.id === u.subjectId) })));
   }
-  const payload = {
-    today, kind,
-    overdue: all.changes.filter((c) => c.from < today).map((c) => ({ taskId: c.task.id, minutes: c.task.minutes, subjectId: c.task.subjectId })),
-    remainingCount: activePlans().reduce((n, p) => n + tasksOf(p.id).filter((t) => !t.done && t.date >= today).length, 0),
-  };
-  const res = await ai.reschedule(payload, all.changes, { onStatus });
-  const allTasks = activePlans().flatMap((p) => tasksOf(p.id).map((t) => ({ ...t, planId: p.id })));
+  // 送給 AI：要移動的任務、程式方案、每日剩餘可用分鐘（100% 可讀時數，已扣掉其他任務）
+  const allNow = activePlans().flatMap((p) => tasksOf(p.id).map((t) => ({ ...t, planId: p.id })));
+  const movingIds = new Set(all.changes.map((c) => c.task.id));
+  const examOf = (c) => c.subject?.examDate;
+  const baseLoad = minutesByDate([...allNow.filter((t) => !movingIds.has(t.id) && !all.deletes.some((x) => x.id === t.id)), ...all.adds]);
+  const lastExam = all.changes.reduce((m, c) => (examOf(c) > m ? examOf(c) : m), today);
+  const caps = {};
+  for (let d = today; d < lastExam; d = addDays(d, 1)) caps[d] = Math.max(0, Math.floor(hoursOn(d, s, state.exceptions) * 60) - (baseLoad[d] || 0));
+  let res = { note: '目前不需要調整。', model: '' };
+  if (all.changes.length) {
+    const payload = {
+      today, kind,
+      tasks: all.changes.map((c) => ({ taskId: c.task.id, subject: c.subject?.name, examDate: examOf(c), title: c.task.title, minutes: c.task.minutes, type: c.task.type, from: c.from })),
+      proposal: all.changes.map((c) => ({ taskId: c.task.id, newDate: c.to })),
+      dailyCapMinutes: caps,
+    };
+    const byId = new Map(all.changes.map((c) => [c.task.id, c]));
+    const validate = (json) => {
+      const list = Array.isArray(json.changes) ? json.changes : [];
+      const note = String(json.note || '').slice(0, 200);
+      const used = {};
+      const ok = list.length === byId.size && list.every((x) => {
+        const c = byId.get(x?.taskId);
+        if (!c || !isDateStr(x.newDate) || x.newDate < today || x.newDate >= examOf(c)) return false;
+        if (c.task.type === 'review' && x.newDate !== addDays(examOf(c), -1)) return false;
+        used[x.newDate] = (used[x.newDate] || 0) + c.task.minutes;
+        return true;
+      }) && Object.entries(used).every(([d, m]) => m <= (caps[d] ?? 0));
+      if (ok) return { errors: [], value: { changes: list.map((x) => ({ taskId: x.taskId, newDate: x.newDate, reason: String(x.reason || '').slice(0, 40) })), note } };
+      // 自動修正：AI 方案不符合規則時改用程式方案（程式方案已通過規則檢查）
+      return { errors: [], value: { changes: all.changes.map((c) => ({ taskId: c.task.id, newDate: c.to, reason: c.reason })), note: `${note || '已依規則重排。'}（AI 建議有不符合規則的地方，已改用程式方案）` } };
+    };
+    res = await ai.reschedule(payload, all.changes, { onStatus, validate });
+    const aiMap = new Map(res.changes.map((x) => [x.taskId, x]));
+    all.changes = all.changes.map((c) => {
+      const x = aiMap.get(c.task.id);
+      return x ? { ...c, to: x.newDate, reason: x.reason || c.reason } : c;
+    }).filter((c) => c.to !== c.from);
+  }
+  const allTasks = allNow;
   proposal = {
     kind, ...all, note: res.note, model: res.model,
     days: affectedDays({ changes: all.changes, adds: all.adds, deletes: all.deletes, allTasks, settings: s, exceptions: state.exceptions }),

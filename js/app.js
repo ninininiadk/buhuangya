@@ -4,7 +4,7 @@ import { setTodayOverride } from './clock.js';
 import { auth } from './firebase.js';
 import { data } from './data.js';
 import { state, subscribe, startSession, stopSession, isLoaded, runDailyChecks } from './store.js';
-import { h, icon, brandDuck, initial, duck } from './ui.js';
+import { h, icon, brandDuck, initial, duck, toast } from './ui.js';
 import { buildSeed } from './mock/seed.js';
 import { todayStr } from './clock.js';
 
@@ -61,7 +61,7 @@ function render(force = false) {
   const route = parseRoute();
   let key;
   let view;
-  if (!state.user) { key = 'landing'; view = landing; } else if (!isLoaded()) { key = 'loading'; view = null; } else if (!state.profile?.onboarded) { key = 'onboarding'; view = onboarding; } else { key = `${route.name}/${route.param || ''}`; view = ROUTES[route.name]; }
+  if (!auth.ready) { key = 'auth'; view = null; } else if (!state.user) { key = 'landing'; view = landing; } else if (!isLoaded()) { key = 'loading'; view = null; } else if (!state.profile?.onboarded) { key = 'onboarding'; view = onboarding; } else { key = `${route.name}/${route.param || ''}`; view = ROUTES[route.name]; }
 
   const same = current.key === key;
   if (same && !force && view && !view.live) { view.update?.(ctx()); return; }
@@ -96,6 +96,9 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 subscribe(() => render());
+
+// 資料同步錯誤（例如權限不足、網路中斷）
+window.addEventListener('bhy:data-error', (e) => toast(e.detail?.message || '資料同步失敗', 'err'));
 
 auth.onChange(async (user) => {
   if (!user) { stopSession(); render(true); return; }

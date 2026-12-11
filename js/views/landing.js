@@ -1,12 +1,14 @@
 // 介紹頁（FR-01）：未登入只能看到這頁
 import { h, icon, duck, modal } from '../ui.js';
-import { auth } from '../firebase.js';
+import { auth, redirectError } from '../firebase.js';
 
 let errorMsg = '';
 
 export default {
   title: '考試來了？不慌呀～',
   render(ctx) {
+    const re = redirectError();
+    if (re && !errorMsg) errorMsg = `登入失敗：${re.message}（${re.code}）`;
     const err = h('p', { class: 'err', role: 'alert' }, errorMsg);
     const btn = h('button', { class: 'gbtn', id: 'login-btn', onClick: () => login(btn, err) }, icon('google', 22), '使用 Google 登入');
     return h('div', { class: 'landing' },

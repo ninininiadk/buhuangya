@@ -1,8 +1,9 @@
-# 不慌鴨 功能測試紀錄（前端階段）
+# 不慌鴨 功能測試紀錄
 
 - 測試日期：2026-12-04（以 `?today=2026-12-04` 固定模擬日期）
 - 環境：Chromium（Playwright）、模擬登入／模擬資料庫／模擬 AI
 - 結果：規則單元測試 16/16 通過；功能測試 62/62 通過
+- 2026-12-11 後端串接後重跑（網址加 `?mock=1` 強制模擬服務）：16/16、62/62 全數通過
 
 ## 執行方式
 
@@ -104,7 +105,19 @@ python3 tests/e2e.py                      # 功能測試（依 10.1 驗收條件
 
 `tests/screenshots/`：1440px 各主要頁面、1024px 與 375px 響應式截圖、AI 錯誤畫面、完成動畫。
 
-## 四、本階段尚未涵蓋（需串接 Firebase 後再測）
+## 四、後端串接（2026-12-11）
+
+| 項目 | 設定 | 狀態 |
+|---|---|---|
+| Google 登入 | Authentication 啟用 Google；授權網域 `ninininiadk.github.io` | 已設定 |
+| Cloud Firestore | asia-east1、正式版模式；`firestore.rules` 已發布 | 已設定 |
+| Firebase AI Logic | Gemini Developer API；模型失敗自動換下一個 | 已設定 |
+| App Check | Fraud Defense 網站金鑰，註冊網頁應用程式 | 已設定 |
+| 真實模式程式載入 | 以本機 Firebase SDK 模擬 CDN：首頁顯示、模組載入、未登入呼叫 AI 回 `unauthenticated` | 通過 |
+
+上線後實測項目（在 GitHub Pages 網址操作）：Google 登入 → 初次設定寫入 Firestore → 建立計畫（AI 排程）→ 勾選完成 → 重新整理資料仍在 → 登出。
+
+## 五、仍需實機進行
 
 - 真正的 Google 登入（彈出視窗被阻擋時改用重新導向）
 - Firestore 安全規則模擬器測試（規則已寫好在 `firestore.rules`；前端模擬資料層已做相同檢查）

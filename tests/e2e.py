@@ -8,7 +8,7 @@ from playwright.async_api import async_playwright
 
 BASE = os.environ.get('BASE', 'http://localhost:8765/')
 TODAY = '2026-12-04'
-Q = f'?today={TODAY}'
+Q = f'?mock=1&today={TODAY}'
 SHOTS = os.environ.get('SHOTS', 'tests/screenshots')
 os.makedirs(SHOTS, exist_ok=True)
 results = []
@@ -427,7 +427,7 @@ async def main():
 
         # ---------------- NFR-05 AI 失敗 ----------------
         await pg.evaluate("localStorage.removeItem('bhy-cache:createForm')")
-        await pg.goto(BASE + '?today=2026-12-04&ai=fail&aiTimeout=3000#/create'); await pg.wait_for_selector('#plan-name')
+        await pg.goto(BASE + '?mock=1&today=2026-12-04&ai=fail&aiTimeout=3000#/create'); await pg.wait_for_selector('#plan-name')
         await pg.fill('#plan-name', '測試失敗')
         await fill_subject(pg, 0, '物理', '2026-12-20', ['第 1 章', '第 2 章'])
         await pg.click('#btn-generate')
@@ -438,7 +438,7 @@ async def main():
         await pg.locator('[data-waiting] button', has_text='取消').click()
         record('NFR-05', '取消後填寫內容仍在', await pg.input_value('#plan-name') == '測試失敗')
         new_plan = list(db['plans'])[0]
-        await pg.goto(BASE + '?today=2026-12-04&ai=fail#/plan/' + new_plan); await pg.wait_for_selector('.side-panel')
+        await pg.goto(BASE + '?mock=1&today=2026-12-04&ai=fail#/plan/' + new_plan); await pg.wait_for_selector('.side-panel')
         await pg.locator('.side-panel .dashed-btn').click()
         await pg.fill('#td-title', 'AI 失敗時手動加的任務'); await pg.click('.modal [data-action="save"]'); await pg.wait_for_timeout(500)
         db = await cloud(pg, 'mock-new')
@@ -446,7 +446,7 @@ async def main():
 
         # ---------------- 第 8 章 模型備援 ----------------
         await pg.evaluate("localStorage.removeItem('bhy-cache:createForm')")
-        await pg.goto(BASE + '?today=2026-12-04&ai=503#/create'); await pg.wait_for_selector('#plan-name')
+        await pg.goto(BASE + '?mock=1&today=2026-12-04&ai=503#/create'); await pg.wait_for_selector('#plan-name')
         await pg.fill('#plan-name', '備援測試')
         await fill_subject(pg, 0, '化學', '2026-12-20', ['第 1 章', '第 2 章'])
         await pg.click('#btn-generate'); await wait_waiting_done(pg)
